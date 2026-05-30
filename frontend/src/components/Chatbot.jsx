@@ -767,6 +767,33 @@ const Chatbot = ({ addToCart }) => {
         }
     };
 
+    const handleExternalBookingComplete = async (dest) => {
+        try {
+            const tokenStr = localStorage.getItem('token');
+            const configObj = tokenStr ? { headers: { Authorization: `Bearer ${tokenStr}` } } : {};
+            const payload = {
+                name: localStorage.getItem('username') || 'External User',
+                email: 'external@user.com',
+                travelDate: new Date(new Date().getTime() + 7 * 24 * 60 * 60 * 1000), // Default to 7 days from now
+                numberOfPeople: 1,
+                destination: dest._id || dest.name,
+                destinationObj: dest,
+                status: 'Confirmed',
+                totalCost: dest.price || 0
+            };
+            const res = await axios.post('http://localhost:5005/api/bookings', payload, configObj);
+            
+            setMessages(prev => [...prev, {
+                text: `🎉 Amazing! Your booking for ${dest.name} is successfully linked to your account. Here is your Post-Booking Travel Assistant Dashboard!`,
+                sender: 'bot',
+                postBookingDashboard: dest,
+                savedBooking: res.data
+            }]);
+        } catch(err) {
+            console.error("External booking save error", err);
+        }
+    };
+
     return (
         <div style={{ display: 'flex', gap: '20px', width: '100%', height: 'calc(100vh - 100px)' }}>
             {/* ChatGPT-style Saved Chats left sidebar */}
@@ -1184,7 +1211,12 @@ const Chatbot = ({ addToCart }) => {
 
                         <button className="btn btn-accent" style={{ width: '100%', padding: '15px', fontSize: '18px', fontWeight: 'bold' }} 
                             onClick={() => {
-                                setBookingForm({ destination: { ...detailPage, name: detailPage.place_name, price: parseInt((detailPage.budgets && detailPage.budgets['1_day'])?.replace(/\D/g,'')) || 5000, _id: 'dynamic_' + Date.now() } });
+                                const dest = { ...detailPage, name: detailPage.place_name, price: parseInt((detailPage.budgets && detailPage.budgets['1_day'])?.replace(/\D/g,'')) || 5000, _id: 'dynamic_' + Date.now() };
+                                setMessages(prev => [...prev, {
+                                    text: `Great choice! How would you like to book your trip to ${dest.name}?`,
+                                    sender: 'bot',
+                                    dualBooking: dest
+                                }]);
                                 setDetailPage(null);
                             }}>
                             💳 Proceed to Book
@@ -1250,6 +1282,210 @@ const Chatbot = ({ addToCart }) => {
                                 ))}
                             </div>
                         )}
+                        {msg.dualBooking && (
+                            <div style={{ marginTop: '15px', display: 'flex', gap: '15px', flexDirection: 'column' }}>
+                                <div style={{ display: 'flex', gap: '15px' }}>
+                                    <div className="glass-panel" style={{ padding: '20px', flex: 1, textAlign: 'center', cursor: 'pointer', border: '2px solid var(--accent)', transition: 'all 0.3s', borderRadius: '15px' }} onClick={() => setBookingForm(msg.dualBooking)}>
+                                        <div style={{ fontSize: '30px', marginBottom: '10px' }}>🤖</div>
+                                        <h4 style={{ margin: '0 0 15px 0', color: 'var(--text-main)', fontSize: '18px' }}>Book on Our Website</h4>
+                                        <ul style={{ textAlign: 'left', fontSize: '13px', color: 'var(--text-muted)', margin: 0, paddingLeft: '20px', lineHeight: '1.6' }}>
+                                            <li>Unified travel management</li>
+                                            <li>Booking history & tracking</li>
+                                            <li>Saved trips integration</li>
+                                            <li>AI dynamic itinerary</li>
+                                        </ul>
+                                        <div style={{ marginTop: '20px', padding: '10px', background: 'var(--accent)', color: 'white', borderRadius: '8px', fontSize: '15px', fontWeight: 'bold' }}>Continue Here</div>
+                                    </div>
+                                    
+                                    <div className="glass-panel" style={{ padding: '20px', flex: 1, textAlign: 'center', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.1)', transition: 'all 0.3s', borderRadius: '15px' }} 
+                                        onClick={(e) => {
+                                            const el = e.currentTarget.parentElement.nextElementSibling;
+                                            el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                                        }}>
+                                        <div style={{ fontSize: '30px', marginBottom: '10px' }}>🌍</div>
+                                        <h4 style={{ margin: '0 0 15px 0', color: 'var(--text-main)', fontSize: '18px' }}>Official Website</h4>
+                                        <ul style={{ textAlign: 'left', fontSize: '13px', color: 'var(--text-muted)', margin: 0, paddingLeft: '20px', lineHeight: '1.6' }}>
+                                            <li>Direct provider booking</li>
+                                            <li>Real-time provider offers</li>
+                                            <li>Latest provider discounts</li>
+                                            <li>Use existing accounts</li>
+                                        </ul>
+                                        <div style={{ marginTop: '20px', padding: '10px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-main)', borderRadius: '8px', fontSize: '15px', fontWeight: 'bold' }}>View External Links</div>
+                                    </div>
+                                </div>
+                                
+                                <div style={{ display: 'none', width: '100%' }}>
+                                    <div className="glass-panel" style={{ padding: '20px', borderRadius: '15px', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                        <h4 style={{ margin: '0 0 15px 0', color: 'var(--accent)' }}>Official Booking Providers</h4>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+                                            <div>
+                                                <strong style={{ color: 'var(--text-main)' }}>✈️ Flights</strong>
+                                                <div style={{ display: 'flex', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
+                                                    <a href="https://www.goindigo.in/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#001b94', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>IndiGo</a>
+                                                    <a href="https://www.airindia.in/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#ed1b24', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>Air India</a>
+                                                    <a href="https://www.akasaair.com/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#ff5c35', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>Akasa Air</a>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <strong style={{ color: 'var(--text-main)' }}>🏨 Hotels</strong>
+                                                <div style={{ display: 'flex', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
+                                                    <a href="https://www.booking.com/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#003580', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>Booking.com</a>
+                                                    <a href="https://www.agoda.com/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#e12d2d', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>Agoda</a>
+                                                    <a href="https://www.makemytrip.com/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#d52a2a', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>MakeMyTrip</a>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <strong style={{ color: 'var(--text-main)' }}>🚂 Trains</strong>
+                                                <div style={{ display: 'flex', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
+                                                    <a href="https://www.irctc.co.in/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#213d77', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>IRCTC</a>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <strong style={{ color: 'var(--text-main)' }}>🚌 Buses</strong>
+                                                <div style={{ display: 'flex', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
+                                                    <a href="https://www.redbus.in/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#d84e55', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>RedBus</a>
+                                                    <a href="https://www.abhibus.com/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#d41125', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>AbhiBus</a>
+                                                    <a href="https://ksrtc.in/" target="_blank" rel="noreferrer" className="btn" style={{ padding: '5px 10px', fontSize: '12px', background: '#00753a', color: 'white', textDecoration: 'none', borderRadius: '5px' }}>KSRTC</a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style={{ marginTop: '20px' }}>
+                                            <button className="btn btn-accent" style={{ width: '100%', padding: '15px', fontSize: '16px', fontWeight: 'bold' }} onClick={() => handleExternalBookingComplete(msg.dualBooking)}>
+                                                ✅ I Completed My Booking
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        {msg.postBookingDashboard && (() => {
+                            const dest = msg.postBookingDashboard;
+                            const tripDate = msg.savedBooking?.travelDate ? new Date(msg.savedBooking.travelDate) : new Date(Date.now() + 7*24*60*60*1000);
+                            const daysLeft = Math.max(0, Math.ceil((tripDate - new Date()) / (1000*60*60*24)));
+                            const packingItems = ['Sunscreen 🧴', 'Camera 📷', 'Power Bank 🔋', 'Travel Documents 📄', 'Comfortable Shoes 👟', 'First Aid Kit 🩹', 'Water Bottle 💧', 'Snacks 🍫', 'Chargers 🔌', 'Rain Jacket 🧥'];
+                            const localTransport = ['City Bus — ₹20', 'Auto Rickshaw — ₹80/km', 'Taxi/Ola — ₹150+', 'Metro — ₹40', 'Bike Rental — ₹500/day'];
+                            const attractions = dest.nearby_attractions || ['City Center', 'Local Museum', 'Cultural Quarter', 'Main Market', 'Scenic Viewpoint'];
+                            return (
+                                <div style={{ marginTop: '15px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                                    {/* Header */}
+                                    <div style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(5,150,105,0.05))', border: '1px solid #10b981', borderRadius: '15px', padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div>
+                                            <h3 style={{ margin: '0 0 5px 0', color: '#10b981', fontSize: '20px' }}>🎉 Booking Confirmed!</h3>
+                                            <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '14px' }}>{dest.name} • {dest.location}</p>
+                                        </div>
+                                        <div style={{ textAlign: 'center', background: 'rgba(16,185,129,0.2)', padding: '12px 20px', borderRadius: '12px' }}>
+                                            <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#10b981' }}>{daysLeft}</div>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Days Until Trip</div>
+                                        </div>
+                                    </div>
+
+                                    {/* Stats Row */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                                        <div className="glass-panel" style={{ padding: '15px', textAlign: 'center', borderRadius: '12px' }}>
+                                            <div style={{ fontSize: '22px' }}>🌤️</div>
+                                            <div style={{ fontWeight: 'bold', color: 'var(--text-main)', fontSize: '16px' }}>{dest.weather?.temperature || '28°C'}</div>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{dest.weather?.condition || 'Sunny'}</div>
+                                        </div>
+                                        <div className="glass-panel" style={{ padding: '15px', textAlign: 'center', borderRadius: '12px' }}>
+                                            <div style={{ fontSize: '22px' }}>⭐</div>
+                                            <div style={{ fontWeight: 'bold', color: 'var(--text-main)', fontSize: '16px' }}>{dest.rating || '4.7'}</div>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Destination Rating</div>
+                                        </div>
+                                        <div className="glass-panel" style={{ padding: '15px', textAlign: 'center', borderRadius: '12px' }}>
+                                            <div style={{ fontSize: '22px' }}>💰</div>
+                                            <div style={{ fontWeight: 'bold', color: 'var(--accent)', fontSize: '16px' }}>₹{(dest.price || 5000).toLocaleString('en-IN')}</div>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Est. Budget</div>
+                                        </div>
+                                    </div>
+
+                                    {/* AI Itinerary Prompt */}
+                                    <div className="glass-panel" style={{ padding: '15px', borderRadius: '12px', border: '1px solid var(--accent)' }}>
+                                        <h4 style={{ margin: '0 0 8px 0', color: 'var(--accent)' }}>🤖 AI Itinerary</h4>
+                                        <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: 'var(--text-muted)' }}>Your personalized day-by-day itinerary for {dest.name} is ready to generate!</p>
+                                        <button className="btn btn-accent" style={{ padding: '8px 15px', fontSize: '13px' }}
+                                            onClick={() => {
+                                                setInput(`Plan a detailed itinerary for my trip to ${dest.name}`);
+                                                setTimeout(() => document.querySelector('.chat-input-form button[type="submit"]')?.click(), 100);
+                                            }}>
+                                            Generate My Itinerary →
+                                        </button>
+                                    </div>
+
+                                    {/* Packing Checklist */}
+                                    <div className="glass-panel" style={{ padding: '15px', borderRadius: '12px' }}>
+                                        <h4 style={{ margin: '0 0 10px 0', color: 'var(--text-main)' }}>🎒 Packing Checklist</h4>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                                            {packingItems.map((item, i) => (
+                                                <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                                                    <input type="checkbox" style={{ accentColor: 'var(--accent)' }} />
+                                                    {item}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Nearby Attractions + Local Transport */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                        <div className="glass-panel" style={{ padding: '15px', borderRadius: '12px' }}>
+                                            <h4 style={{ margin: '0 0 10px 0', color: 'var(--text-main)', fontSize: '14px' }}>📍 Nearby Attractions</h4>
+                                            <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.8' }}>
+                                                {attractions.slice(0, 5).map((a, i) => <li key={i}>{a}</li>)}
+                                            </ul>
+                                        </div>
+                                        <div className="glass-panel" style={{ padding: '15px', borderRadius: '12px' }}>
+                                            <h4 style={{ margin: '0 0 10px 0', color: 'var(--text-main)', fontSize: '14px' }}>🚕 Local Transport</h4>
+                                            <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.8' }}>
+                                                {localTransport.map((t, i) => <li key={i}>{t}</li>)}
+                                            </ul>
+                                        </div>
+                                    </div>
+
+                                    {/* Budget Tracker */}
+                                    <div className="glass-panel" style={{ padding: '15px', borderRadius: '12px' }}>
+                                        <h4 style={{ margin: '0 0 10px 0', color: 'var(--text-main)' }}>💳 Budget Tracker</h4>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                            {[['Accommodation', 40, '#6366f1'], ['Food & Dining', 25, '#f59e0b'], ['Transport', 20, '#10b981'], ['Activities', 15, '#ec4899']].map(([label, pct, color]) => (
+                                                <div key={label}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '3px' }}>
+                                                        <span>{label}</span>
+                                                        <span>₹{Math.round((dest.price || 5000) * pct / 100).toLocaleString('en-IN')} ({pct}%)</span>
+                                                    </div>
+                                                    <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: '4px', height: '6px' }}>
+                                                        <div style={{ background: color, width: `${pct}%`, height: '6px', borderRadius: '4px', transition: 'width 0.5s' }} />
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Leave a Review (for completed trips) */}
+                                    <div className="glass-panel" style={{ padding: '15px', borderRadius: '12px' }}>
+                                        <h4 style={{ margin: '0 0 10px 0', color: 'var(--text-main)' }}>⭐ Leave a Review</h4>
+                                        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                                            {[1,2,3,4,5].map(star => (
+                                                <span key={star} style={{ fontSize: '24px', cursor: 'pointer', opacity: 0.4 }}
+                                                    onMouseEnter={e => { for(let s of e.currentTarget.parentElement.children) s.style.opacity = '0.4'; for(let j=0; j<=star-1; j++) e.currentTarget.parentElement.children[j].style.opacity = '1'; }}
+                                                    onMouseLeave={e => { for(let s of e.currentTarget.parentElement.children) s.style.opacity = '0.4'; }}>
+                                                    ★
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <textarea placeholder="Share your experience..." style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border)', color: 'var(--text-main)', borderRadius: '8px', padding: '10px', fontSize: '13px', resize: 'none', boxSizing: 'border-box' }} rows={2} />
+                                        <button className="btn btn-accent" style={{ marginTop: '8px', padding: '8px 15px', fontSize: '13px' }}>Submit Review</button>
+                                    </div>
+
+                                    {/* Action Buttons */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                                        <button className="btn btn-accent" style={{ padding: '12px', fontSize: '14px', fontWeight: 'bold' }} onClick={() => window.print()}>
+                                            📄 Download Trip PDF
+                                        </button>
+                                        <button className="btn" style={{ padding: '12px', fontSize: '14px', fontWeight: 'bold', background: 'rgba(255,255,255,0.08)', border: '1px solid var(--border)' }} onClick={() => window.location.href='/dashboard'}>
+                                            📅 View in My Trips
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })()}
                         {msg.itinerary && msg.itinerary.length > 0 && (
                             <div className="itinerary-timeline" style={{ marginTop: '15px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                                 {msg.itinerary.map((dayPlan, idx) => (

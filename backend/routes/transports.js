@@ -2,6 +2,30 @@ const express = require('express');
 const router = express.Router();
 const Transport = require('../models/Transport');
 
+const Amadeus = require('amadeus');
+
+const amadeus = (process.env.AMADEUS_CLIENT_ID && process.env.AMADEUS_CLIENT_SECRET) 
+    ? new Amadeus({ clientId: process.env.AMADEUS_CLIENT_ID, clientSecret: process.env.AMADEUS_CLIENT_SECRET }) 
+    : null;
+
+const cityToIata = {
+    'bangalore': 'BLR', 'goa': 'GOI', 'mumbai': 'BOM', 'delhi': 'DEL', 'chennai': 'MAA', 
+    'hyderabad': 'HYD', 'kolkata': 'CCU', 'jaipur': 'JAI', 'pune': 'PNQ', 'ahmedabad': 'AMD'
+};
+
+function tagBestOptions(results) {
+    if (results.length === 0) return results;
+    const arr = [...results].map(r => r.toObject ? r.toObject() : r);
+    const cheapest = arr.reduce((a, b) => a.price < b.price ? a : b);
+    const fastest = arr.reduce((a, b) => parseDuration(a.duration) < parseDuration(b.duration) ? a : b);
+    arr.forEach(r => {
+        r.isCheapest = r.name === cheapest.name && r.price === cheapest.price;
+        r.isFastest = r.name === fastest.name && r.duration === fastest.duration;
+        r.isBestValue = r.rating >= 4.3 && r.price <= cheapest.price * 1.3;
+    });
+    return arr;
+}
+
 // GET /api/transports?from=Bangalore&to=Goa&type=flight
 router.get('/', async (req, res) => {
     try {
@@ -11,27 +35,67 @@ router.get('/', async (req, res) => {
         if (to) query.to = { $regex: to, $options: 'i' };
         if (type) query.type = type.toLowerCase();
 
+        // 1. LIVE AMADEUS API INTEGRATION (If keys are present and type is flight)
+        if (type === 'flight' && amadeus && from && to) {
+            const originCode = cityToIata[from.toLowerCase()];
+            const destCode = cityToIata[to.toLowerCase()];
+            if (originCode && destCode) {
+                try {
+                    // Fetch for a date 7 days from now
+                    const travelDate = new Date();
+                    travelDate.setDate(travelDate.getDate() + 7);
+                    const depDate = travelDate.toISOString().split('T')[0];
+
+                    const response = await amadeus.shopping.flightOffersSearch.get({
+                        originLocationCode: originCode,
+                        destinationLocationCode: destCode,
+                        departureDate: depDate,
+                        adults: '1',
+                        currencyCode: 'INR',
+                        max: 6
+                    });
+                    
+                    if (response.data && response.data.length > 0) {
+                        const liveFlights = response.data.map(offer => {
+                            const segment = offer.itineraries[0].segments[0];
+                            const airlineCode = segment.carrierCode;
+                            const airlineName = airlineCode === '6E' ? 'IndiGo' : airlineCode === 'AI' ? 'Air India' : airlineCode === 'UK' ? 'Vistara' : airlineCode === 'SG' ? 'SpiceJet' : airlineCode;
+                            return {
+                                type: 'flight',
+                                name: `${airlineName} ${segment.number}`,
+                                number: `${airlineCode}-${segment.number}`,
+                                from, to,
+                                fromStation: `${from} (${segment.departure.iataCode})`,
+                                toStation: `${to} (${segment.arrival.iataCode})`,
+                                departureTime: segment.departure.at.split('T')[1].substring(0, 5),
+                                arrivalTime: segment.arrival.at.split('T')[1].substring(0, 5),
+                                duration: segment.duration.replace('PT', '').toLowerCase(),
+                                price: parseInt(offer.price.total), // Live real price in INR!
+                                availableSeats: offer.numberOfBookableSeats || 9,
+                                rating: (Math.random() * (5.0 - 3.8) + 3.8).toFixed(1), // Mock rating as Amadeus doesn't provide it
+                                logo: `https://images.kiwi.com/airlines/64/${airlineCode}.png`, // Dynamic airline logo CDN
+                                flightType: offer.itineraries[0].segments.length === 1 ? 'Non-stop' : 'Connecting',
+                                airline: airlineName
+                            };
+                        });
+                        console.log(`[Amadeus API] Successfully fetched ${liveFlights.length} live flights!`);
+                        return res.json(tagBestOptions(liveFlights));
+                    }
+                } catch (e) {
+                    console.log('[Amadeus API Error] Falling back to database/mock data.', e.message);
+                }
+            }
+        }
+
+        // 2. Fallback to Database Cache
         let results = await Transport.find(query).sort({ price: 1 });
 
-        // If no DB results, generate smart dummy data dynamically
+        // 3. Fallback to Mock Data Generator if DB is empty
         if (results.length === 0) {
             results = generateDynamicTransport(from || 'Bangalore', to || 'Goa', type);
         }
 
-        // Tag cheapest, fastest, best value
-        if (results.length > 0) {
-            const arr = [...results].map(r => r.toObject ? r.toObject() : r);
-            const cheapest = arr.reduce((a, b) => a.price < b.price ? a : b);
-            const fastest = arr.reduce((a, b) => parseDuration(a.duration) < parseDuration(b.duration) ? a : b);
-            arr.forEach(r => {
-                r.isCheapest = r.name === cheapest.name && r.price === cheapest.price;
-                r.isFastest = r.name === fastest.name && r.duration === fastest.duration;
-                r.isBestValue = r.rating >= 4.3 && r.price <= cheapest.price * 1.3;
-            });
-            return res.json(arr);
-        }
-
-        res.json(results);
+        res.json(tagBestOptions(results));
     } catch (err) {
         res.status(500).json({ error: 'Failed to fetch transport data' });
     }

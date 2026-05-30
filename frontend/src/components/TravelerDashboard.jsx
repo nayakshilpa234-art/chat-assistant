@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 const TravelerDashboard = () => {
     const [bookings, setBookings] = useState([]);
     const [user, setUser] = useState(null);
+    const [activeTab, setActiveTab] = useState('upcoming');
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -42,12 +43,15 @@ const TravelerDashboard = () => {
             </div>
 
             <div className="glass-panel" style={{ padding: '30px' }}>
-                <h3 style={{ marginBottom: '20px' }}>My Bookings</h3>
-                {bookings.length === 0 ? (
-                    <p style={{ color: 'var(--text-muted)' }}>You have no bookings yet. Go to the Chatbot to plan your next trip!</p>
+                <div style={{ display: 'flex', gap: '20px', marginBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '10px' }}>
+                    <h3 style={{ margin: 0, cursor: 'pointer', color: activeTab === 'upcoming' ? 'var(--accent)' : 'var(--text-muted)' }} onClick={() => setActiveTab('upcoming')}>Upcoming Trips</h3>
+                    <h3 style={{ margin: 0, cursor: 'pointer', color: activeTab === 'completed' ? 'var(--accent)' : 'var(--text-muted)' }} onClick={() => setActiveTab('completed')}>Completed Trips</h3>
+                </div>
+                {bookings.filter(b => activeTab === 'upcoming' ? new Date(b.travelDate) >= new Date() : new Date(b.travelDate) < new Date()).length === 0 ? (
+                    <p style={{ color: 'var(--text-muted)' }}>You have no {activeTab} trips.</p>
                 ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                        {bookings.map(book => (
+                        {bookings.filter(b => activeTab === 'upcoming' ? new Date(b.travelDate) >= new Date() : new Date(b.travelDate) < new Date()).map(book => (
                             <div key={book._id} style={{ background: 'rgba(255,255,255,0.05)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                                     <h4 style={{ margin: 0, fontSize: '18px', color: 'var(--text-main)' }}>{book.destination?.name || 'Custom Trip'}</h4>
@@ -59,12 +63,18 @@ const TravelerDashboard = () => {
                                         STATUS: {book.status.toUpperCase()}
                                     </span>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', fontSize: '14px', color: 'var(--text-muted)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '15px' }}>
                                     <div><strong>Date:</strong> {new Date(book.travelDate).toLocaleDateString()}</div>
                                     <div><strong>People:</strong> {book.numberOfPeople}</div>
                                     <div><strong>Transport:</strong> {book.transport?.name || 'Not selected'}</div>
                                     <div><strong>Stay:</strong> {book.stay?.name || 'Not selected'}</div>
                                     <div><strong>Total Cost:</strong> ₹{book.totalCost || 'Processing'}</div>
+                                </div>
+                                <div style={{ display: 'flex', gap: '10px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '15px' }}>
+                                    <button className="btn" style={{ padding: '8px 15px', fontSize: '12px', background: 'rgba(255,255,255,0.1)' }} onClick={() => window.print()}>📄 Download PDF</button>
+                                    {activeTab === 'completed' && (
+                                        <button className="btn btn-accent" style={{ padding: '8px 15px', fontSize: '12px' }} onClick={() => alert('Review submitted!')}>⭐ Leave Review</button>
+                                    )}
                                 </div>
                             </div>
                         ))}
